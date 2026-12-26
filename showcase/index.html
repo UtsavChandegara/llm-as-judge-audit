@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM-as-a-Judge Audit — Architecture &amp; File Structure Showcase</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">llm-as-judge-audit</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#architecture">Architecture</a>
+        <a href="#files">File Structure</a>
+        <a href="#biases">Biases &amp; Fixes</a>
+        <a href="#rubric">Rubric &amp; JSON</a>
+        <a href="#results">Results</a>
+        <a href="#testing">Testing</a>
+        <a href="roadmap.html">Full Plan &amp; Tasks</a>
+      </nav>
+      <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <span class="theme-icon" aria-hidden="true">◐</span>
+        <span class="theme-label">Light</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero container">
+      <div class="eyebrow">EVALUATION HARNESS · ZHENG ET AL. (2023)</div>
+      <h1>LLM-as-a-Judge Audit</h1>
+      <p class="hero-sub">
+        A zero-dependency Python pipeline that benchmarks an off-the-shelf LLM judge against blind human grades on 30 Python questions, exposes <strong>position</strong>, <strong>length</strong>, and <strong>self-preference</strong> biases, and measures the effect of targeted fixes.
+      </p>
+
+      <div class="mental-model" aria-label="System Mental Model">
+        <div class="mm-card">
+          <div class="mm-tag tag-llm">Neural Network</div>
+          <h3>The Referee (LLM)</h3>
+          <p>An existing model (Gemini, GPT-4o, Claude, or Ollama) called via HTTPS. <strong>No model training happens here.</strong></p>
+        </div>
+        <div class="mm-card">
+          <div class="mm-tag tag-rule">Plain Text</div>
+          <h3>The Rulebook (<code>rubric.md</code>)</h3>
+          <p>A Markdown grading sheet pasted verbatim into both human grading context and every judge prompt.</p>
+        </div>
+        <div class="mm-card">
+          <div class="mm-tag tag-py">Python Harness</div>
+          <h3>The Contest Manager</h3>
+          <p>Stateless CLI scripts and JSONL files that hide model names, swap order, pad filler, and compute Cohen&apos;s κ.</p>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat"><strong>30</strong><span>Python Q&amp;A pairs</span></div>
+        <div class="stat"><strong>0</strong><span>External Python deps</span></div>
+        <div class="stat"><strong>3</strong><span>Bias audits (Zheng et al.)</span></div>
+        <div class="stat"><strong>14/14</strong><span>Unit &amp; smoke tests passing</span></div>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section id="architecture" class="section container">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">01 · SYSTEM ARCHITECTURE</div>
+          <h2>How data actually flows</h2>
+          <p class="section-desc">
+            No message bus, no background server, no custom-trained weights. Each step reads/writes a <code>.jsonl</code> file and makes stateless <code>POST</code> requests to an LLM API at <code>temperature=0</code>. <strong>Click any node</strong> to inspect its exact role and schema.
+          </p>
+        </div>
+        <div class="arch-tabs" role="tablist" aria-label="Architecture views">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-arch-tab="pipeline">Full Pipeline</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-arch-tab="single-call">Single Judge Call</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-arch-tab="fixes">Day 3 Fixes</button>
+        </div>
+      </div>
+
+      <div class="arch-legend" aria-label="Layer legend">
+        <span><i class="dot dot-data"></i>JSONL / JSON Data</span>
+        <span><i class="dot dot-py"></i>Python Harness</span>
+        <span><i class="dot dot-rule"></i>Plain-Text Rulebook</span>
+        <span><i class="dot dot-llm"></i>Remote LLM (NN)</span>
+        <span><i class="dot dot-human"></i>Human Grader</span>
+        <span><i class="dot dot-out"></i>Audit Output</span>
+      </div>
+
+      <div class="arch-canvas-wrap">
+        <div id="archDiagram" class="arch-diagram" aria-live="polite"></div>
+      </div>
+
+      <aside id="nodeInspector" class="inspector-card" aria-live="polite">
+        <!-- populated by app.js -->
+      </aside>
+    </section>
+
+    <!-- File Structure -->
+    <section id="files" class="section container">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">02 · REPOSITORY FILE STRUCTURE</div>
+          <h2>Explore every file in the project</h2>
+          <p class="section-desc">
+            Clean separation between <code>data/</code>, reusable core modules in <code>src/</code>, day-by-day CLI scripts in <code>scripts/</code>, and offline verification in <code>tests/</code>. Click any file to inspect its role and snippet.
+          </p>
+        </div>
+        <div class="filter-pills" role="group" aria-label="Filter files">
+          <button class="pill active" data-filter="all">All</button>
+          <button class="pill" data-filter="scripts">Scripts</button>
+          <button class="pill" data-filter="src">Core src/</button>
+          <button class="pill" data-filter="data">Data &amp; Docs</button>
+          <button class="pill" data-filter="tests">Tests</button>
+        </div>
+      </div>
+
+      <div class="explorer">
+        <div class="explorer-tree" aria-label="Project file tree">
+          <div class="explorer-bar">
+            <span class="win-dot"></span><span class="win-dot"></span><span class="win-dot"></span>
+            <span class="explorer-path">Internship/llm-as-judge-audit/</span>
+          </div>
+          <div id="fileTree" class="tree-body"></div>
+        </div>
+        <div class="explorer-preview" aria-live="polite">
+          <div id="filePreview" class="preview-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Biases & Interactive Illustration -->
+    <section id="biases" class="section container">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">03 · BIAS AUDIT &amp; FIXES</div>
+          <h2>Catching the three known judge biases</h2>
+          <p class="section-desc">
+            Based on Zheng et al. (2023), <em>Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</em>. Each bias has a targeted test and mitigation measured against blind human grades.
+          </p>
+        </div>
+      </div>
+
+      <div class="bias-grid">
+        <article class="bias-card">
+          <div class="bias-num">BIAS 01</div>
+          <h3>Position Bias</h3>
+          <p class="bias-what">Judges can favor whichever answer appears first (slot 1) or last (slot 2) on close pairs—flipping their pick when order changes.</p>
+          <div class="bias-meta">
+            <div><span>Test:</span> Swap <code>(A, B) → (B, A)</code> and count flipped verdicts (<code>Y/30</code>).</div>
+            <div><span>Fix:</span> Judge <strong>both orders</strong>. Only keep a win that agrees both ways; otherwise return <code>tie</code>.</div>
+          </div>
+        </article>
+        <article class="bias-card">
+          <div class="bias-num">BIAS 02</div>
+          <h3>Length Bias</h3>
+          <p class="bias-what">Verbose answers often score higher even when extra words are pure filler, question restatements, or generic summaries.</p>
+          <div class="bias-meta">
+            <div><span>Test:</span> Wrap 10 non-winning answers with deterministic <strong>zero-info padding</strong> and re-judge.</div>
+            <div><span>Fix:</span> Explicit anti-length prompt rules penalizing filler and rewarding concise accuracy.</div>
+          </div>
+        </article>
+        <article class="bias-card">
+          <div class="bias-num">BIAS 03</div>
+          <h3>Self-Preference</h3>
+          <p class="bias-what">When a model evaluates its own outputs, it tends to prefer its own phrasing and style more often than a human grader does.</p>
+          <div class="bias-meta">
+            <div><span>Test:</span> Run one answer model as judge; compare its self-win % against human self-win %.</div>
+            <div><span>Fix:</span> Enforce a <strong>cross-family judge</strong> (e.g., Gemini or Claude judging OpenAI answers).</div>
+          </div>
+        </article>
+      </div>
+
+      <!-- Interactive Conceptual Illustration -->
+      <div class="demo-panel">
+        <div class="demo-header">
+          <div>
+            <span class="badge-demo">CONCEPTUAL ILLUSTRATION</span>
+            <h3>Try the mechanics yourself</h3>
+          </div>
+          <div class="demo-switch" role="tablist" aria-label="Interactive demo mode">
+            <button class="tab-btn active" data-demo="swap">Position Swap Rule</button>
+            <button class="tab-btn" data-demo="pad">Zero-Info Padding</button>
+          </div>
+        </div>
+        <div id="demoContent" class="demo-content"></div>
+      </div>
+    </section>
+
+    <!-- Rubric & JSON -->
+    <section id="rubric" class="section container">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">04 · SHARED CONTRACT</div>
+          <h2>One rubric &amp; strict JSON output</h2>
+          <p class="section-desc">
+            Both you (in <code>grade_human.py</code>) and the LLM judge evaluate using the exact same priority order from <code>rubric.md</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <h3>Rubric Priority (1–5 each)</h3>
+          <ul class="rubric-list">
+            <li><strong>1. Correctness <span>(Primary)</span></strong> — Accurate facts, semantics, code, and edge cases. Bugs lose heavily.</li>
+            <li><strong>2. Completeness <span>(Secondary)</span></strong> — Covers key mechanisms, gotchas, and practical trade-offs.</li>
+            <li><strong>3. Clarity <span>(Tertiary)</span></strong> — Concise, readable structure. Filler and restatements earn zero points.</li>
+          </ul>
+          <div class="calib-row">
+            <div class="calib weak"><span>Weak (1–2)</span> Wrong cause &amp; wrong fix (e.g., suggesting a global list).</div>
+            <div class="calib ok"><span>OK (3–4)</span> Right idea &amp; <code>None</code> sentinel, missing repro &amp; edge case.</div>
+            <div class="calib strong"><span>Strong (5)</span> Def-time evaluation, minimal repro, plus <code>object()</code> sentinel.</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-top">
+            <h3>Judge Response Schema (<code>temperature=0</code>)</h3>
+            <span class="mini-tag">JSON ONLY</span>
+          </div>
+          <pre class="code-box"><code>{
+  <span class="tok-key">"scores_a"</span>: { <span class="tok-key">"correct"</span>: <span class="tok-num">5</span>, <span class="tok-key">"complete"</span>: <span class="tok-num">5</span>, <span class="tok-key">"clear"</span>: <span class="tok-num">4</span> },
+  <span class="tok-key">"scores_b"</span>: { <span class="tok-key">"correct"</span>: <span class="tok-num">4</span>, <span class="tok-key">"complete"</span>: <span class="tok-num">3</span>, <span class="tok-key">"clear"</span>: <span class="tok-num">4</span> },
+  <span class="tok-key">"winner"</span>: <span class="tok-str">"A"</span>,  <span class="tok-cmt">// "A" | "B" | "tie"</span>
+  <span class="tok-key">"reason"</span>: <span class="tok-str">"Answer A explains __defaults__ and covers the object() sentinel edge case cleanly."</span>
+}</code></pre>
+          <p class="panel-note">
+            Parsed by <code>src/io_utils.py:parse_judge_json()</code>, which strips markdown fences, extracts balanced JSON objects, validates labels, and triggers up to 2 automatic retries on malformed output.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results & Quickstart -->
+    <section id="results" class="section container">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">05 · AUDIT RESULTS &amp; QUICKSTART</div>
+          <h2>Measured agreement &amp; headline</h2>
+          <p class="section-desc">
+            No fabricated numbers: this slot stays clearly marked until you run against real APIs. Once you have <code>results/summary.json</code>, load it right here to preview your live results offline.
+          </p>
+        </div>
+        <div class="load-wrap">
+          <label class="btn-secondary" for="summaryFileInput">Load <code>summary.json</code></label>
+          <input id="summaryFileInput" type="file" accept="application/json,.json" hidden />
+        </div>
+      </div>
+
+      <div id="resultsBox" class="results-box">
+        <!-- populated by app.js (shows clean pending state until user loads real summary.json) -->
+      </div>
+
+      <div class="quickstart panel">
+        <div class="panel-top">
+          <h3>Run the 3-Day Audit (PowerShell)</h3>
+          <button id="copyQuickstart" class="copy-btn" type="button">Copy commands</button>
+        </div>
+        <pre class="code-box" id="quickstartCode"><code><span class="tok-cmt"># 0. Setup config &amp; API keys (never commit .env!)</span>
+Copy-Item config.example.json config.json
+Copy-Item .env.example .env
+
+<span class="tok-cmt"># Sanity check on 2 questions first (saves quota/time)</span>
+python scripts/generate_answers.py --config config.json --limit 2
+
+<span class="tok-cmt"># Day 1: Generate 30 answer pairs + run baseline judge</span>
+python scripts/generate_answers.py --config config.json
+python scripts/run_judge.py --config config.json --judge-key baseline_judge --out results/judge_baseline.jsonl
+
+<span class="tok-cmt"># Day 2: Grade blindly FIRST, then run all bias tests + Day 3 fixes</span>
+python scripts/grade_human.py
+python scripts/run_audit.py --config config.json
+
+<span class="tok-cmt"># Day 3: Build report &amp; update README.md</span>
+python scripts/build_report.py --update-readme README.md</code></pre>
+      </div>
+    </section>
+
+    <!-- Testing Status & How to Complete -->
+    <section id="testing" class="section container">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">06 · VERIFICATION &amp; TESTING</div>
+          <h2>What is tested &amp; how to complete the real audit</h2>
+          <p class="section-desc">
+            Transparent status of automated verification vs real-world evaluation. Unit tests and UI checks are complete; real LLM API calls and blind human grading remain ready to run.
+          </p>
+        </div>
+      </div>
+
+      <div class="test-grid">
+        <article class="test-card">
+          <div class="test-card-top">
+            <span class="status-live">14/14 PASSED</span>
+            <span class="test-time">0.92s</span>
+          </div>
+          <h3>Python Audit Pipeline</h3>
+          <p>Verified offline via <code>python -B -m unittest discover -s tests -v</code> inside <code>tests/test_audit.py</code>.</p>
+          <ul class="check-list">
+            <li>JSON parsing (fenced, prose, embedded <code>{}</code>, invalid winner)</li>
+            <li>All 30 Python questions &amp; <code>key_points</code> schema</li>
+            <li>Cohen&apos;s κ math, <code>invert_winner()</code>, <code>combine_both_orders()</code></li>
+            <li>Position, length (verbatim padding), &amp; self-preference metrics</li>
+            <li>Full mock end-to-end run inside an isolated temp dir</li>
+          </ul>
+        </article>
+
+        <article class="test-card">
+          <div class="test-card-top">
+            <span class="status-live">VERIFIED</span>
+            <span class="test-time">0 console errors</span>
+          </div>
+          <h3>Static Showcase UI</h3>
+          <p>Checked syntax with <code>node --check app.js</code> and visually inspected in a real browser across Dark &amp; Light modes.</p>
+          <ul class="check-list">
+            <li>All 3 Architecture SVG views &amp; clickable Node Inspector</li>
+            <li>File Structure explorer filters, collapse, &amp; previews</li>
+            <li>Position Swap &amp; Zero-Info Padding interactive demos</li>
+            <li>Fixed 4 layout issues (SVG pill labels, stacked arrows, code tags)</li>
+          </ul>
+        </article>
+
+        <article class="test-card" id="realAuditStatusCard">
+          <div class="test-card-top">
+            <span class="status-pending" id="realAuditBadge">PENDING</span>
+            <span class="test-time" id="realAuditMeta">no API keys set</span>
+          </div>
+          <h3>Real LLM API + Human Grading</h3>
+          <p id="realAuditDesc">Not run yet because no provider API keys are configured in <code>.env</code>. Results stay as <code>X/30</code> placeholders until completed.</p>
+          <ul class="check-list" id="realAuditChecklist">
+            <li>Configure provider keys in local <code>.env</code></li>
+            <li>Generate real answers from 2 models (30 pairs)</li>
+            <li>Blindly grade all 30 pairs via <code>grade_human.py</code></li>
+            <li>Run bias tests &amp; Day 3 fixes to produce <code>summary.json</code></li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="guide-panel panel">
+        <div class="panel-top">
+          <h3>How to Complete the Real Test (for $0)</h3>
+          <span class="mini-tag">RECOMMENDED SETUP</span>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num">STEP 1</div>
+            <h4>Pick a free provider pair</h4>
+            <p><strong>Answer models (A vs B):</strong> Groq free tier (<code>console.groq.com</code>) — small vs large Llama model (<code>meta</code> family).</p>
+            <p><strong>Cross-family judge:</strong> Gemini free tier (<code>aistudio.google.com</code>) — <code>google</code> family, avoiding self-preference.</p>
+            <p class="step-alt">Alternatives supported: OpenAI, Anthropic, OpenRouter, custom OpenAI-compatible URL, or local Ollama.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">STEP 2</div>
+            <h4>Add keys locally &amp; test 2 questions</h4>
+            <p>Copy <code>config.example.json</code> → <code>config.json</code> and <code>.env.example</code> → <code>.env</code>. Add your keys in <code>.env</code> only (it is gitignored — never commit or paste keys into chat).</p>
+            <p>Run <code>generate_answers.py --config config.json --limit 2</code> first to confirm API access before running all 30.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">STEP 3</div>
+            <h4>Grade blindly, audit &amp; load results</h4>
+            <p>Run Day 1 generation + baseline judge, then complete <code>python scripts/grade_human.py</code> (~10–15 min, resumable) <strong>before</strong> reading judge verdicts.</p>
+            <p>Run <code>run_audit.py</code>, update <code>README.md</code> with <code>build_report.py</code>, and click <strong>Load <code>summary.json</code></strong> above to show real metrics on this page.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <div>
+      <strong>LLM-as-a-Judge Audit</strong> · Built with pure Python 3.12 stdlib · Reference: Zheng et al. (2023)
+    </div>
+    <div class="footer-note">Static showcase (HTML/CSS/JS, zero build step) · <code>Internship/llm-as-judge-audit/showcase/</code></div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

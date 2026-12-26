@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM-as-a-Judge Audit — Goals, Process &amp; Full Task Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="index.html" class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">llm-as-judge-audit</span>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="index.html#architecture">Architecture</a>
+        <a href="index.html#files">Files</a>
+        <a href="index.html#biases">Biases</a>
+        <a href="index.html#results">Results</a>
+        <a href="index.html#testing">Testing</a>
+        <a href="roadmap.html" class="nav-active" aria-current="page">Full Plan &amp; Tasks</a>
+      </nav>
+      <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+        <span class="theme-icon" aria-hidden="true">◐</span>
+        <span class="theme-label">Light</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero / Goal -->
+    <section class="hero container">
+      <div class="eyebrow">PROJECT 2 · END-TO-END ROADMAP &amp; DELIVERABLES</div>
+      <h1>Goals, Creation, Process &amp; Results</h1>
+      <p class="hero-sub">
+        One complete map of everything in <strong>LLM-as-a-Judge Audit</strong> — what we set out to prove, what has already been built and verified, what happens at each step of the pipeline, and the remaining tasks to publish real numbers.
+      </p>
+
+      <div class="goal-banner">
+        <div class="goal-label">PRIMARY PROJECT GOAL</div>
+        <p class="goal-text">
+          Measure how often an LLM judge agrees with blind human grades on 30 Python Q&amp;A pairs, catch its three known biases (<strong>position</strong>, <strong>length</strong>, and <strong>self-preference</strong> — Zheng et al., 2023), apply targeted fixes, and re-measure agreement.
+        </p>
+        <blockquote class="goal-headline">
+          Target README line: "Judge agreed with me on <strong>X/30</strong>; swapping answer order changed <strong>Y</strong> verdicts; judging in both orders raised agreement to <strong>Z/30</strong>."
+        </blockquote>
+      </div>
+
+      <!-- Creation -> Process -> Result Strip -->
+      <div class="cpr-grid" aria-label="Creation, Process, and Result summary">
+        <div class="cpr-card">
+          <div class="mm-tag tag-py">01 · Creation</div>
+          <h3>What We Built</h3>
+          <p>30 Python questions, shared <code>rubric.md</code>, zero-dependency multi-provider API client, JSON parser, bias-testing engine, blind CLI grader, 14 unit tests, and this interactive static showcase.</p>
+        </div>
+        <div class="cpr-card">
+          <div class="mm-tag tag-rule">02 · Process</div>
+          <h3>How It Runs</h3>
+          <p>Generate 2 answers per question → blind randomize into A/B → judge at <code>temp=0</code> (JSON) → grade blindly yourself → swap order, pad 10 answers, test self-preference → apply 3 fixes &amp; ablations.</p>
+        </div>
+        <div class="cpr-card">
+          <div class="mm-tag tag-out">03 · Result</div>
+          <h3>What We Ship</h3>
+          <p>Before/after agreement table (<code>X/30 → Z/30</code> + Cohen&apos;s κ), flip count for each bias test, 2 real flipped-verdict examples, updated <code>README.md</code>, and interview talking points.</p>
+        </div>
+      </div>
+
+      <!-- Live Progress Strip (computed from real task list) -->
+      <div class="progress-panel" aria-live="polite">
+        <div class="progress-head">
+          <div>
+            <strong>Overall Task Progress</strong>
+            <span id="progressSummary" class="progress-sub">Computing…</span>
+          </div>
+          <div class="progress-nums" id="progressCounts"></div>
+        </div>
+        <div class="progress-bar-track" aria-hidden="true">
+          <div id="barDone" class="progress-seg seg-done"></div>
+          <div id="barReady" class="progress-seg seg-ready"></div>
+        </div>
+        <div class="progress-legend">
+          <span><i class="dot dot-human"></i>Done (built &amp; verified)</span>
+          <span><i class="dot dot-py"></i>Ready to run (script built, awaiting API run)</span>
+          <span><i class="dot dot-rule"></i>Pending (user action required)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- All Tasks by Phase -->
+    <section class="section container" id="all-tasks">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">ALL TASKS · PHASE BY PHASE</div>
+          <h2>Every creation, process &amp; result step</h2>
+          <p class="section-desc">
+            Filter by status or phase. Tasks marked <strong>Done</strong> are already implemented and tested in <code>Internship/llm-as-judge-audit/</code>. Your remaining real-run steps can be checked off locally below.
+          </p>
+        </div>
+        <div class="filter-pills" role="group" aria-label="Filter tasks by status">
+          <button class="pill active" data-task-filter="all">All</button>
+          <button class="pill" data-task-filter="done">Done</button>
+          <button class="pill" data-task-filter="ready">Ready to Run</button>
+          <button class="pill" data-task-filter="pending">Pending</button>
+        </div>
+      </div>
+
+      <div id="phasesContainer" class="phases-wrap"></div>
+    </section>
+
+    <!-- Interactive User Action Checklist -->
+    <section class="section container" id="your-checklist">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">YOUR REMAINING RUN · LOCAL CHECKLIST</div>
+          <h2>Tick off your real API &amp; grading run</h2>
+          <p class="section-desc">
+            Saved in your browser (<code>localStorage</code>) only—never alters repository files. Use this while running Day 1 → Day 3 against real models.
+          </p>
+        </div>
+        <button id="resetChecklist" class="copy-btn" type="button">Reset checklist</button>
+      </div>
+
+      <div class="panel">
+        <div id="personalChecklist" class="personal-checklist"></div>
+      </div>
+    </section>
+
+    <!-- Interview Talking Points & Deliverables -->
+    <section class="section container" id="interview">
+      <div class="section-head">
+        <div>
+          <div class="section-kicker">DAY 3.4 · INTERVIEW PREPARATION</div>
+          <h2>Talking points &amp; final deliverables</h2>
+          <p class="section-desc">
+            Ready-to-use framing grounded in what this project actually builds and measures (replace placeholders with your real measured numbers after running Day 1–3).
+          </p>
+        </div>
+      </div>
+
+      <div class="bias-grid">
+        <article class="bias-card">
+          <div class="bias-num">POINT 01</div>
+          <h3>Why teams use LLM judges</h3>
+          <p class="bias-what">Human pairwise grading is slow and expensive. A rubric-grounded LLM judge at <code>temperature=0</code> returns repeatable structured JSON across hundreds of pairs in minutes—turning quality checks into a fast CI regression gate.</p>
+          <div class="bias-meta">
+            <div><span>Key words:</span> cost, speed, scalability, repeatability</div>
+          </div>
+        </article>
+        <article class="bias-card">
+          <div class="bias-num">POINT 02</div>
+          <h3>Why you still check against humans</h3>
+          <p class="bias-what">High throughput is useless if the judge rewards fluff or wrong habits (<strong>Goodhart&apos;s law</strong>). Auditing against a blind human gold set exposes biases and gives chance-corrected agreement via <strong>Cohen&apos;s κ</strong>, not inflated raw %.</p>
+          <div class="bias-meta">
+            <div><span>Key words:</span> blind gold set, Cohen&apos;s κ, drift check</div>
+          </div>
+        </article>
+        <article class="bias-card">
+          <div class="bias-num">POINT 03</div>
+          <h3>Which fix helped most</h3>
+          <p class="bias-what">Our ablation matrix isolates <strong>both-orders consistency</strong>, <strong>anti-length instructions</strong>, and a <strong>cross-family judge</strong>. In interviews, cite your exact measured <code>X/30 → Z/30</code> jump, κ delta, and one concrete flipped-verdict example.</p>
+          <div class="bias-meta">
+            <div><span>Key words:</span> ablations, conservative tie rule, cross-family</div>
+          </div>
+        </article>
+      </div>
+
+      <div class="panel">
+        <div class="panel-top">
+          <h3>Final Deliverable Artifacts</h3>
+          <a href="index.html" class="btn-secondary">← Back to Architecture &amp; Files</a>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Artifact</th>
+                <th>Purpose</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>data/questions.jsonl</code></td><td>30 Python questions with topics, difficulty, &amp; key points</td><td><span class="status-live">DONE</span></td></tr>
+              <tr><td><code>rubric.md</code></td><td>Shared human + judge rubric with Weak / OK / Strong examples</td><td><span class="status-live">DONE</span></td></tr>
+              <tr><td><code>src/*</code> &amp; <code>scripts/*</code></td><td>Multi-provider client, JSON parser, bias tests, fixes, report builder</td><td><span class="status-live">DONE</span></td></tr>
+              <tr><td><code>tests/test_audit.py</code></td><td>14 unit + end-to-end mock pipeline tests</td><td><span class="status-live">14/14 PASSED</span></td></tr>
+              <tr><td><code>showcase/*</code></td><td>Static portfolio site (architecture, files, testing, roadmap)</td><td><span class="status-live">VERIFIED</span></td></tr>
+              <tr><td><code>data/answers.jsonl</code> &amp; <code>pairs.jsonl</code></td><td>60 real answers / 30 blind pairs from 2 models</td><td><span class="status-pending">AWAITING RUN</span></td></tr>
+              <tr><td><code>data/human_grades.jsonl</code></td><td>Your 30 blind human verdicts (before reading judge output)</td><td><span class="status-pending">AWAITING RUN</span></td></tr>
+              <tr><td><code>results/summary.json</code> &amp; <code>report.md</code></td><td>Real agreement table, bias flips, &amp; 2 real flipped examples</td><td><span class="status-pending">AWAITING RUN</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <div>
+      <strong>LLM-as-a-Judge Audit</strong> · Full Plan &amp; Task Tracker · Reference: Zheng et al. (2023)
+    </div>
+    <div class="footer-note"><a href="index.html" class="footer-link">← Back to Overview</a> · <code>showcase/roadmap.html</code></div>
+  </footer>
+
+  <script src="roadmap.js"></script>
+</body>
+</html>
