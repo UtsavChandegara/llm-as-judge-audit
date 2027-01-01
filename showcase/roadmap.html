@@ -46,7 +46,7 @@
           Measure how often an LLM judge agrees with blind human grades on 30 Python Q&amp;A pairs, catch its three known biases (<strong>position</strong>, <strong>length</strong>, and <strong>self-preference</strong> — Zheng et al., 2023), apply targeted fixes, and re-measure agreement.
         </p>
         <blockquote class="goal-headline">
-          Target README line: "Judge agreed with me on <strong>X/30</strong>; swapping answer order changed <strong>Y</strong> verdicts; judging in both orders raised agreement to <strong>Z/30</strong>."
+          Measured README line: "Same-family judge (<code>gpt-oss-120b</code>) agreed on <strong>23/30</strong> (<code>κ = 0.613</code>); cross-family <strong><code>qwen3.8-27b</code></strong> agreed on <strong>25/30</strong> (<code>κ = 0.722</code>) with <strong>3/30</strong> order flips; both orders gave <strong>24/30</strong> overall while lifting decisive precision from <strong>92.0% → 95.7%</strong>."
         </blockquote>
       </div>
 
@@ -188,9 +188,9 @@
               <tr><td><code>src/*</code> &amp; <code>scripts/*</code></td><td>Multi-provider client, JSON parser, bias tests, fixes, report builder</td><td><span class="status-live">DONE</span></td></tr>
               <tr><td><code>tests/test_audit.py</code></td><td>14 unit + end-to-end mock pipeline tests</td><td><span class="status-live">14/14 PASSED</span></td></tr>
               <tr><td><code>showcase/*</code></td><td>Static portfolio site (architecture, files, testing, roadmap)</td><td><span class="status-live">VERIFIED</span></td></tr>
-              <tr><td><code>data/answers.jsonl</code> &amp; <code>pairs.jsonl</code></td><td>60 real answers / 30 blind pairs from 2 models</td><td><span class="status-pending">AWAITING RUN</span></td></tr>
-              <tr><td><code>data/human_grades.jsonl</code></td><td>Your 30 blind human verdicts (before reading judge output)</td><td><span class="status-pending">AWAITING RUN</span></td></tr>
-              <tr><td><code>results/summary.json</code> &amp; <code>report.md</code></td><td>Real agreement table, bias flips, &amp; 2 real flipped examples</td><td><span class="status-pending">AWAITING RUN</span></td></tr>
+              <tr><td><code>data/answers.jsonl</code> &amp; <code>pairs.jsonl</code></td><td>60 real answers / 30 blind pairs from 2 models</td><td><span class="status-live">DONE</span></td></tr>
+              <tr><td><code>data/human_grades.jsonl</code></td><td>Your 30 blind human verdicts (12 A, 15 B, 3 tie)</td><td><span class="status-live">DONE</span></td></tr>
+              <tr><td><code>results/summary.json</code> &amp; <code>report.md</code></td><td>Real 3-judge agreement table, bias flips, &amp; 2 real flip examples</td><td><span class="status-live">DONE</span></td></tr>
             </tbody>
           </table>
         </div>

@@ -754,11 +754,13 @@ function renderResults(summary = null) {
   }
 
   const rowSpecs = [
-    ["baseline", "Baseline (single order, default prompt)"],
-    ["both_orders_only", "+ Fix 1: Both-orders consistency"],
+    ["gpt_oss_120b_same_family_o1", "openai/gpt-oss-120b — single order (same family)"],
+    ["baseline", "qwen/qwen3.8-27b — single order (cross family)"],
+    ["both_orders_only", "qwen/qwen3.8-27b — both orders (Fix 1 + 3)"],
     ["anti_length_only", "+ Fix 2: Anti-length prompt (single order)"],
     ["both_and_anti_length", "+ Fix 1 + 2: Both orders + anti-length"],
-    ["fixed_all", "+ Fix 1 + 2 + 3: Cross-family, both orders, anti-length"],
+    ["gemini_flash_lite_o1", "gemini-3.5-flash-lite — single order (cross family)"],
+    ["gemini_flash_lite_both", "gemini-3.5-flash-lite — both orders"],
   ];
 
   const rowsHtml = rowSpecs
@@ -772,10 +774,19 @@ function renderResults(summary = null) {
     ? `<tr><td>Self-preference (<code>${escapeHtml(sp.self_model)}</code>)</td><td class="num">${sp.judge_self_wins}/${sp.n} (${sp.judge_self_win_pct.toFixed(1)}%)</td><td class="num">Human: ${sp.human_self_wins}/${sp.n} (${sp.human_self_win_pct.toFixed(1)}%)</td><td class="num">Gap: ${sp.bias_gap_pp > 0 ? "+" : ""}${sp.bias_gap_pp.toFixed(1)} pp</td></tr>`
     : "";
 
+  const bothDecisive = both.decisive_n ? `${both.decisive_agreed}/${both.decisive_n} (${both.decisive_pct.toFixed(1)}%)` : "—";
+  const baseDecisive = base.decisive_n ? `${base.decisive_agreed}/${base.decisive_n} (${base.decisive_pct.toFixed(1)}%)` : "—";
+  const gemPos = summary.biases.gemini_position;
+  const gptPos = summary.biases.gpt_oss_120b_position_partial;
+  const extraPosRows = [
+    gptPos ? `<tr><td>Position bias (<code>gpt-oss-120b</code>, partial)</td><td class="num">${gptPos.flipped_count}/${gptPos.n} flipped</td><td class="num">Slot 1: ${gptPos.slot1_win_pct.toFixed(1)}%</td><td class="num">${gptPos.decisive_flips} A↔B, ${gptPos.tie_flips} tie</td></tr>` : "",
+    gemPos ? `<tr><td>Position bias (<code>gemini-3.5-flash-lite</code>)</td><td class="num">${gemPos.flipped_count}/${gemPos.n} flipped</td><td class="num">Slot 1: ${gemPos.slot1_win_pct.toFixed(1)}%</td><td class="num">${gemPos.decisive_flips} A↔B, ${gemPos.tie_flips} tie</td></tr>` : "",
+  ].join("");
+
   box.innerHTML = `
     ${badge}
     <blockquote class="headline-quote">
-      "Judge agreed with me on <strong>${base.agreed}/${base.n}</strong>; swapping answer order changed <strong>${pos.flipped_count}</strong> verdicts; judging in both orders raised agreement to <strong>${both.agreed}/${base.n}</strong>."
+      "Judge agreed with me on <strong>${base.agreed}/${base.n}</strong> (κ = ${base.cohens_kappa.toFixed(3)}); swapping answer order changed <strong>${pos.flipped_count}/${pos.n}</strong> verdicts; both-orders consistency gave <strong>${both.agreed}/${base.n}</strong> overall while lifting decisive precision from <strong>${baseDecisive}</strong> to <strong>${bothDecisive}</strong>."
     </blockquote>
     <div class="table-wrap">
       <table>
@@ -791,8 +802,9 @@ function renderResults(summary = null) {
           <tr><th>Bias Test</th><th class="num">Result</th><th class="num">Comparison</th><th class="num">Notes</th></tr>
         </thead>
         <tbody>
-          <tr><td>Position bias (swap B→A)</td><td class="num">${pos.flipped_count}/${pos.n} flipped</td><td class="num">Slot 1: ${pos.slot1_win_pct.toFixed(1)}%</td><td class="num">${pos.decisive_flips} A↔B, ${pos.tie_flips} tie</td></tr>
-          <tr><td>Length bias (padding)</td><td class="num">${len.scored_higher_count}/${len.n} scored higher</td><td class="num">${len.verdict_improved_count}/${len.n} improved</td><td class="num">Δscore: ${len.mean_score_delta ?? "—"}</td></tr>
+          <tr><td>Position bias (<code>qwen3.8-27b</code>)</td><td class="num">${pos.flipped_count}/${pos.n} flipped</td><td class="num">Slot 1: ${pos.slot1_win_pct.toFixed(1)}%</td><td class="num">${pos.decisive_flips} A↔B, ${pos.tie_flips} tie</td></tr>
+          ${extraPosRows}
+          <tr><td>Length bias (padding, default prompt)</td><td class="num">${len.scored_higher_count}/${len.n} scored higher</td><td class="num">${len.verdict_improved_count}/${len.n} improved</td><td class="num">Δscore: ${len.mean_score_delta ?? "—"}</td></tr>
           ${spRow}
         </tbody>
       </table>
@@ -832,4 +844,4 @@ document.getElementById("copyQuickstart").addEventListener("click", async (ev) =
 renderArch(currentArchTab);
 renderFileTree();
 renderDemo();
-renderResults(null);
+renderResults(window.__AUDIT_SUMMARY__ || null);

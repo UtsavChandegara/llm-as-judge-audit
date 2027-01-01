@@ -42,7 +42,7 @@ def main() -> int:
     parser.add_argument("--model-b-family", default=None)
     parser.add_argument("--model-b-label", default=None)
     parser.add_argument("--temperature", type=float, default=0.3)
-    parser.add_argument("--max-tokens", type=int, default=700)
+    parser.add_argument("--max-tokens", type=int, default=1400)
     parser.add_argument("--limit", type=int, default=None, help="Optional limit for quick testing.")
     parser.add_argument("--seed", type=int, default=42, help="Seed for randomizing Answer A / B slot assignment.")
     args = parser.parse_args()

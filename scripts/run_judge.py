@@ -54,7 +54,7 @@ def judge_pair(
             prompt_user,
             temperature=0.0,
             json_mode=True,
-            max_tokens=700,
+            max_tokens=1800,
         )
         try:
             parsed = parse_judge_json(raw_text)

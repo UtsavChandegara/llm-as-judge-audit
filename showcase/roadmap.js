@@ -33,7 +33,7 @@ const PHASES = [
       { id: "p0-2", title: "Build zero-dependency multi-provider REST layer", detail: "Stdlib urllib.request client supporting Gemini, OpenAI, Anthropic, Groq, OpenRouter, Ollama, custom OpenAI-compat URLs, plus offline mock mode with retry backoff.", artifact: "src/providers.py", status: "done", category: "Creation" },
       { id: "p0-3", title: "Add JSONL helpers, .env loader & resilient JSON parser", detail: "Atomic JSONL read/write, winner normalization, balanced-brace JSON extraction from fenced/prose replies, and up to 2 automatic retries.", artifact: "src/io_utils.py", status: "done", category: "Creation" },
       { id: "p0-4", title: "Provide config.example.json, .env.example & .gitignore", detail: "Prevents accidental secret leaks while clearly documenting small vs large answerers and cross-family judge configuration.", artifact: "config.example.json", status: "done", category: "Creation" },
-      { id: "p0-5", title: "Create local config.json & fill API keys in .env", detail: "Recommended $0 combo: Groq (meta family small vs large Llama) + Gemini (google family cross-family judge). Never commit or paste keys into chat.", artifact: ".env & config.json", status: "pending", category: "Process" },
+      { id: "p0-5", title: "Create local config.json & fill API keys in .env", detail: "Configured Groq (gpt-oss-20b vs gpt-oss-120b + qwen3.8-27b) + Gemini (gemini-3.5-flash-lite) in gitignored .env & config.json.", artifact: ".env & config.json", status: "done", category: "Process" },
     ],
   },
   {
@@ -46,8 +46,8 @@ const PHASES = [
       { id: "d1-2", title: "Write shared rubric with Weak / OK / Strong examples", detail: "Prioritizes Correctness > Completeness > Clarity (1–5 each) with explicit tie rule and mutable-default calibration examples used by both human and judge.", artifact: "rubric.md", status: "done", category: "Creation" },
       { id: "d1-3", title: "Build answer generator & blind A/B randomizer", detail: "Generates flat answers.jsonl (question, model, answer) and randomized blind pairs.jsonl so slot position never leaks which model wrote which answer.", artifact: "scripts/generate_answers.py", status: "done", category: "Creation" },
       { id: "d1-4", title: "Build baseline judge prompt & CLI (temp=0, JSON)", detail: "Sends Question, Answer A, Answer B, and rubric.md; asks for scores_a, scores_b, winner, and reason strictly as JSON at temperature=0.", artifact: "scripts/run_judge.py", status: "done", category: "Creation" },
-      { id: "d1-5", title: "Run 2-question sanity check (--limit 2)", detail: "Quickly confirms provider keys, rate limits, and model IDs work before spending quota on all 30 questions.", artifact: "terminal check", status: "ready", category: "Process" },
-      { id: "d1-6", title: "Generate all 30 real answer pairs & baseline verdicts", detail: "Creates 60 real answers (30 pairs) and baseline judge JSONL verdicts for Day 2 comparison.", artifact: "data/answers.jsonl", status: "ready", category: "Result" },
+      { id: "d1-5", title: "Run 2-question sanity check (--limit 2)", detail: "Verified live Groq API + Cloudflare User-Agent fix + JSON parsing (~1s/call, zero errors).", artifact: "terminal check", status: "done", category: "Process" },
+      { id: "d1-6", title: "Generate all 30 real answer pairs & baseline verdicts", detail: "Generated 60 real answers (gpt-oss-20b + gpt-oss-120b) and 30 baseline judge JSONL verdicts cleanly.", artifact: "data/answers.jsonl", status: "done", category: "Result" },
     ],
   },
   {
@@ -61,8 +61,8 @@ const PHASES = [
       { id: "d2-3", title: "Implement position bias swap test (Y/30 flips)", detail: "Swaps (A, B) -> (B, A), maps verdict back via invert_winner(), counts A↔B vs tie flips, and reports slot-1 win %.", artifact: "src/metrics.py", status: "done", category: "Creation" },
       { id: "d2-4", title: "Implement deterministic zero-info length padder", detail: "Wraps 10 non-winning answers verbatim with restatement + filler + recap (zero new facts/code) and tracks score + verdict increases.", artifact: "src/prompts.py", status: "done", category: "Creation" },
       { id: "d2-5", title: "Implement self-preference judge comparison", detail: "Runs one answer model as judge and compares its self-win % vs human self-win %, reporting percentage-point gap and self-favoring disagreements.", artifact: "src/metrics.py", status: "done", category: "Creation" },
-      { id: "d2-6", title: "Complete blind grading on all 30 real pairs", detail: "Must be done BEFORE opening results/judge_baseline.jsonl so human gold labels stay unbiased (~10–15 min).", artifact: "data/human_grades.jsonl", status: "pending", category: "Process" },
-      { id: "d2-7", title: "Execute full bias audit on real answers", detail: "Produces real baseline X/30, Cohen's κ, position flips Y/30, length bias count (/10), and self-preference gap.", artifact: "results/summary.json", status: "ready", category: "Result" },
+      { id: "d2-6", title: "Complete blind grading on all 30 real pairs", detail: "Completed all 30/30 blind grades via grade_web.py (12 A, 15 B, 3 tie) without viewing judge verdicts.", artifact: "data/human_grades.jsonl", status: "done", category: "Process" },
+      { id: "d2-7", title: "Execute full bias audit on real answers", detail: "Ran across 3 real families: gpt-oss-120b (23/30, κ=0.613, self-pref -3.4 pp), qwen3.8-27b (25/30, κ=0.722, 3/30 flips, 0/10 length), gemini-3.5-flash-lite (13/30, 11/30 flips, 0/10 length).", artifact: "results/summary.json", status: "done", category: "Result" },
     ],
   },
   {
@@ -76,7 +76,7 @@ const PHASES = [
       { id: "d3-3", title: "Implement Fix 3: Cross-family judge enforcement", detail: "Validates that fixed_judge belongs to a different model family than both answer models (prevents self-evaluation).", artifact: "is_cross_family()", status: "done", category: "Creation" },
       { id: "d3-4", title: "Build ablation orchestrator & report generator", detail: "Runs baseline, +both-orders, +anti-length, +both+anti-length, and +all-3 fixes; extracts 2 real flipped-verdict examples and formats headline line.", artifact: "scripts/build_report.py", status: "done", category: "Creation" },
       { id: "d3-5", title: "Write README template & interview talking points", detail: "Includes exact headline markers, 3-day PowerShell commands, and talking points (cost/speed, human checks, which fix helped most).", artifact: "README.md", status: "done", category: "Creation" },
-      { id: "d3-6", title: "Update README.md with real measured numbers", detail: "Run build_report.py --update-readme README.md after Day 2/3 run to replace X/30, Y, Z/30 placeholders and add 2 real flip examples.", artifact: "README.md", status: "ready", category: "Result" },
+      { id: "d3-6", title: "Update README.md with real measured numbers", detail: "Updated README.md with real 3-judge agreement table, bias flip counts, and 2 real qwen3.8-27b flipped-verdict examples (q02 & q29).", artifact: "README.md", status: "done", category: "Result" },
     ],
   },
   {
@@ -90,7 +90,7 @@ const PHASES = [
       { id: "v-3", title: "Browser-verify showcase UI & fix 4 visual bugs", detail: "Fixed overlapping/clipped SVG edge labels, stacked arrowheads entering Ablation Matrix, and literal backticks in Position Swap demo; 0 console errors.", artifact: "showcase/app.js", status: "done", category: "Process" },
       { id: "v-4", title: "Add Testing & Verification status section", detail: "Transparently displays 14/14 unit tests passed, UI verified, and real API run pending with $0 Groq + Gemini instructions.", artifact: "index.html#testing", status: "done", category: "Creation" },
       { id: "v-5", title: "Build separate Full Plan & Tasks roadmap page", detail: "End-to-end view covering goal, creation, process, results, live progress bar, local checklist, and interview prep.", artifact: "showcase/roadmap.html", status: "done", category: "Creation" },
-      { id: "v-6", title: "Load real results/summary.json into showcase site", detail: "Use the Load summary.json button on the Results page after your real audit finishes to flip status badges to COMPLETED.", artifact: "index.html#results", status: "pending", category: "Result" },
+      { id: "v-6", title: "Load real results/summary.json into showcase site", detail: "Embedded real summary.json in showcase/summary_data.js so GitHub Pages and local index.html display live verified numbers immediately.", artifact: "index.html#results", status: "done", category: "Result" },
     ],
   },
 ];

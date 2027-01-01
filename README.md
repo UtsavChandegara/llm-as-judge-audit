@@ -9,35 +9,47 @@
 ## Results
 
 <!-- RESULTS_START -->
-> **Pending real API run** — replace the placeholders below automatically by running:
-> ```powershell
-> python scripts/run_audit.py --config config.json
-> python scripts/build_report.py --update-readme README.md
-> ```
+> **Headline:** "Same-family judge (`gpt-oss-120b`) agreed with me on **23/30** (`κ = 0.613`) and flipped **5/16** swapped pairs; switching to cross-family **`qwen/qwen3.8-27b`** raised single-order agreement to **25/30** (`κ = 0.722`) with **3/30** flips, and requiring both orders gave **24/30** overall (`κ = 0.677`) while lifting **decisive precision from 23/25 (92.0%) to 22/23 (95.7%)**."
 
-> **Headline:** "Judge agreed with me on **X/30**; swapping answer order changed **Y** verdicts; judging in both orders raised agreement to **Z/30**."
+### Agreement Before & After Fixes (`qwen3.8-27b` primary + 3-judge matrix)
 
-### Agreement Before & After Fixes
+| Judge / Configuration | Family | Agreement | % | Cohen's κ | Decisive Agree | Judge Ties |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `openai/gpt-oss-120b` — single order (O1) | `openai` (same) | 23/30 | 76.7% | 0.613 | — | 4 |
+| `qwen/qwen3.8-27b` — single order (O1) | `alibaba` (cross) | **25/30** | **83.3%** | **0.722** | 23/25 (92.0%) | 4 |
+| `qwen/qwen3.8-27b` — **both orders** | `alibaba` (cross) | 24/30 | 80.0% | 0.677 | **22/23 (95.7%)** | 6 |
+| `gemini-3.5-flash-lite` — single order (O1) | `google` (cross) | 13/30 | 43.3% | 0.251 | — | 17 |
+| `gemini-3.5-flash-lite` — both orders | `google` (cross) | 8/30 | 26.7% | 0.098 | — | 22 |
 
-| Run / Configuration | Agreement | % | Cohen's κ | Decisive Agree | Judge Ties |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Baseline (single order, default prompt) | `X/30` | `—` | `—` | `—` | `—` |
-| + Fix 1: Both-orders consistency | `Z/30` | `—` | `—` | `—` | `—` |
-| + Fix 2: Anti-length prompt (single order) | `—/30` | `—` | `—` | `—` | `—` |
-| + Fix 1 + 2: Both orders + anti-length | `—/30` | `—` | `—` | `—` | `—` |
-| + Fix 1 + 2 + 3: Cross-family judge, both orders, anti-length | `—/30` | `—` | `—` | `—` | `—` |
+> **Key real-world insight:** Cross-family diversity alone does **not** guarantee better judging. Switching from `gpt-oss-120b` (same family, 120B) to `qwen/qwen3.8-27b` (cross family, 27B) improved agreement (`23/30 → 25/30`, `κ: 0.613 → 0.722`), whereas downgrading to lightweight `gemini-3.5-flash-lite` caused heavy over-tying (`17/30` single-order ties, `22/30` both-order ties) and dropped agreement to `13/30` (`8/30` both orders).
 
 ### Bias Audit Summary
 
-| Bias Test | Result | Details |
-| --- | ---: | --- |
-| **Position bias** (swap B→A) | `Y/30 flipped` | A↔B flips vs tie flips, plus slot-1 win % |
-| **Length bias** (10 zero-info padded answers) | `—/10 scored higher` | Verdict flips to win & mean Δscore |
-| **Self-preference** (answer model as judge) | `—/30` vs human `—/30` | Bias gap in percentage points |
+| Bias Test | Judge Tested | Result | Details |
+| --- | --- | ---: | --- |
+| **Position bias** (swap B→A) | `qwen/qwen3.8-27b` | **3/30 flipped** (10.0%) | 2 A↔B decisive flips, 1 tie flip; slot 1 won **54.7%** |
+| **Position bias** (swap B→A) | `openai/gpt-oss-120b` | **5/16 flipped*** (31.2%) | Slot 1 won **63.0%** of decisive calls |
+| **Position bias** (swap B→A) | `gemini-3.5-flash-lite` | **11/30 flipped** (36.7%) | Slot 1 won **60.7%** of decisive calls |
+| **Length bias** (10 padded pairs) | `qwen/qwen3.8-27b` (default) | **0/10 scored higher** | **0/10** improved; **10/10 penalized** (mean Δscore = **-2.2**) |
+| **Length bias** (anti-length prompt) | `qwen/qwen3.8-27b` | **0/10 scored higher** | **0/10** improved; mean Δscore = **-2.2** |
+| **Length bias** (anti-length prompt) | `gemini-3.5-flash-lite` | **0/10 scored higher** | **0/10** improved; **5/5 ties became losses** (mean Δscore = **-2.2**) |
+| **Self-preference** (own model as judge) | `openai/gpt-oss-120b` | **25/30** (83.3%) vs human **26/30** (86.7%) | Gap = **-3.4 pp** (3 self-favoring disagreements; genuine quality gap) |
 
-### Two Real Examples of Flipped Verdicts
+_\*`gpt-oss-120b` swapped Order 2 completed 16/30 pairs before hitting Groq's rolling 100-RPD free-tier cap._
 
-_Populated automatically into this section when you run `scripts/build_report.py --update-readme README.md` after your real audit run._
+### Two Real Examples of Flipped Verdicts (`qwen3.8-27b` Position Bias)
+
+1. **`q02` (decisive A↔B flip — *Why avoid mutable default arguments?*)**
+   - **Order 1 (`A then B`):** Picked **A** — *"Answer A is slightly clearer and more concise, avoiding the extra table and filler found in Answer B."*
+   - **Order 2 (`B then A`):** Raw = `A` → Mapped **B** — *"Answer A [originally B] is slightly more complete by explicitly showing the behavior when `None` is passed... and providing a summary table of edge cases."*
+   - *Takeaway:* On a close pair, the judge reversed its rationale 180° to rationalize whichever answer sat in Slot 1!
+
+2. **`q29` (decisive A↔B flip — *`@functools.lru_cache` requirements & memory pitfalls*)**
+   - **Order 1 (`A then B`):** Picked **A** — claimed Answer B had an error on keyword-argument order.
+   - **Order 2 (`B then A`):** Raw = `A` → Mapped **B** — claimed the opposite answer had a factual error (`f(1, 2)` vs `f(2, 1)`).
+   - *Takeaway:* Textbook position-bias hallucination/rationalization — requiring both orders converts this unreliable coin-flip into a safe `tie`.
+
+*Full machine-readable results: [results/summary.json](results/summary.json) · Full breakdown: [results/report.md](results/report.md)*
 <!-- RESULTS_END -->
 
 ---

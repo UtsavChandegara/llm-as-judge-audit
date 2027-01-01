@@ -31,7 +31,7 @@ class ModelSpec:
         m = self.model.strip().lower()
         if p in {"gemini", "google"} or "gemini" in m:
             return "google"
-        if p == "openai" or m.startswith(("gpt-", "o1", "o3", "o4")):
+        if p == "openai" or "gpt-oss" in m or m.startswith(("gpt-", "o1", "o3", "o4")):
             return "openai"
         if p == "anthropic" or "claude" in m:
             return "anthropic"
@@ -54,10 +54,15 @@ def _http_post_json(
     payload: dict[str, Any],
     headers: dict[str, str],
     timeout: int = 90,
-    max_retries: int = 3,
+    max_retries: int = 6,
 ) -> dict[str, Any]:
     body = json.dumps(payload).encode("utf-8")
-    req_headers = {"Content-Type": "application/json", **headers}
+    req_headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+        "User-Agent": "llm-as-judge-audit/1.0",
+        **headers,
+    }
 
     last_err: Exception | None = None
     for attempt in range(max_retries):
@@ -69,7 +74,9 @@ def _http_post_json(
         except urllib.error.HTTPError as exc:
             err_body = exc.read().decode("utf-8", errors="replace")
             if exc.code in {429, 500, 502, 503, 504} and attempt < max_retries - 1:
-                time.sleep(2 ** attempt)
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                wait_s = min(45.0, float(retry_after)) if retry_after and retry_after.replace(".", "", 1).isdigit() else min(30.0, float(2 ** attempt) * 1.5)
+                time.sleep(wait_s)
                 last_err = RuntimeError(f"HTTP {exc.code} from {url}: {err_body[:400]}")
                 continue
             raise RuntimeError(f"HTTP {exc.code} from {url}: {err_body[:400]}") from exc
@@ -150,6 +157,8 @@ def _call_openai_compat(
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    if "gpt-oss" in model.lower():
+        payload["reasoning_effort"] = "low"
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
 

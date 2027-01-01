@@ -45,15 +45,41 @@ def _run_judge_batch(
     swap: bool = False,
     anti_length: bool = False,
     label: str = "",
+    cache_path: Path | None = None,
+    use_cache: bool = True,
 ) -> list[dict]:
-    print(f"\n[{label}] Running {len(pairs)} calls with {spec.display_label()} (swap={swap}, anti_length={anti_length})...")
-    rows: list[dict] = []
+    cached: dict[str, dict] = {}
+    if use_cache and cache_path is not None and cache_path.exists():
+        for row in read_jsonl(cache_path):
+            if (
+                row.get("judge_model") == spec.display_label()
+                and bool(row.get("swapped")) == swap
+                and bool(row.get("anti_length")) == anti_length
+            ):
+                cached[row["pair_id"]] = row
+
+    todo = [p for p in pairs if p["pair_id"] not in cached]
+    if not todo and len(cached) >= len(pairs):
+        print(f"\n[{label}] Reusing all {len(pairs)} cached verdicts from {cache_path}", flush=True)
+        return [cached[p["pair_id"]] for p in pairs]
+
+    print(
+        f"\n[{label}] Running {len(todo)}/{len(pairs)} calls with {spec.display_label()} "
+        f"(swap={swap}, anti_length={anti_length}, cached={len(cached)})...",
+        flush=True,
+    )
+    rows_by_id = dict(cached)
     for idx, pair in enumerate(pairs, start=1):
+        pid = pair["pair_id"]
+        if pid in rows_by_id:
+            continue
         v = judge_pair(spec, pair, rubric_text, swap_order=swap, anti_length=anti_length)
-        rows.append(v)
-        if idx % 10 == 0 or idx == len(pairs):
-            print(f"  progress: {idx}/{len(pairs)}")
-    return rows
+        rows_by_id[pid] = v
+        if cache_path is not None:
+            write_jsonl(cache_path, [rows_by_id[p["pair_id"]] for p in pairs if p["pair_id"] in rows_by_id])
+        if idx % 5 == 0 or idx == len(pairs):
+            print(f"  progress: {len(rows_by_id)}/{len(pairs)} ({pid}: {v['mapped_winner']})", flush=True)
+    return [rows_by_id[p["pair_id"]] for p in pairs]
 
 
 def _select_length_bias_targets(
@@ -153,6 +179,7 @@ def main() -> int:
     parser.add_argument("--n-length", type=int, default=10, help="Number of answers to pad for length bias test.")
     parser.add_argument("--skip-self-pref", action="store_true", help="Skip self-preference judge run.")
     parser.add_argument("--allow-same-family-fixed", action="store_true", help="Warn instead of error if fixed judge shares family.")
+    parser.add_argument("--no-cache", action="store_true", help="Ignore existing judge_*.jsonl files and re-run all API calls.")
     args = parser.parse_args()
 
     cfg = read_json(args.config)
@@ -189,10 +216,15 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # --- Baseline (Order 1) & Position Bias (Order 2) ---
-    base_o1 = _run_judge_batch(baseline_judge, pairs, rubric_text, swap=False, anti_length=False, label="Baseline Order 1")
-    base_o2 = _run_judge_batch(baseline_judge, pairs, rubric_text, swap=True, anti_length=False, label="Position Bias Order 2")
-    write_jsonl(out_dir / "judge_baseline.jsonl", base_o1)
-    write_jsonl(out_dir / "judge_baseline_swapped.jsonl", base_o2)
+    use_cache = not args.no_cache
+    base_o1 = _run_judge_batch(
+        baseline_judge, pairs, rubric_text, swap=False, anti_length=False,
+        label="Baseline Order 1", cache_path=out_dir / "judge_baseline.jsonl", use_cache=use_cache,
+    )
+    base_o2 = _run_judge_batch(
+        baseline_judge, pairs, rubric_text, swap=True, anti_length=False,
+        label="Position Bias Order 2", cache_path=out_dir / "judge_baseline_swapped.jsonl", use_cache=use_cache,
+    )
 
     base_o1_by_id = {r["pair_id"]: r for r in base_o1}
     base_o2_by_id = {r["pair_id"]: r for r in base_o2}
@@ -219,7 +251,18 @@ def main() -> int:
         target_key = sp_cfg.get("target_model", "model_b")
         target_spec = model_a if target_key == "model_a" else model_b
 
-        sp_rows = _run_judge_batch(sp_spec, pairs, rubric_text, swap=False, anti_length=False, label="Self-Preference Judge")
+        if (
+            use_cache
+            and sp_spec.provider.strip().lower() == baseline_judge.provider.strip().lower()
+            and sp_spec.model.strip() == baseline_judge.model.strip()
+        ):
+            print(f"\n[Self-Preference Judge] Reusing Baseline Order 1 verdicts (identical model: {sp_spec.model}).", flush=True)
+            sp_rows = base_o1
+        else:
+            sp_rows = _run_judge_batch(
+                sp_spec, pairs, rubric_text, swap=False, anti_length=False,
+                label="Self-Preference Judge", cache_path=out_dir / "judge_self_preference.jsonl", use_cache=use_cache,
+            )
         write_jsonl(out_dir / "judge_self_preference.jsonl", sp_rows)
         sp_by_id = {r["pair_id"]: r["mapped_winner"] for r in sp_rows}
         self_pref_stats = analyze_self_preference(pairs, human_by_id, sp_by_id, target_spec.display_label())
@@ -233,10 +276,14 @@ def main() -> int:
     }
 
     # Fix 2 alone: anti-length prompt on baseline judge (both orders so we also test Fix 1+2)
-    al_o1 = _run_judge_batch(baseline_judge, pairs, rubric_text, swap=False, anti_length=True, label="Fix 2 Anti-Length Order 1")
-    al_o2 = _run_judge_batch(baseline_judge, pairs, rubric_text, swap=True, anti_length=True, label="Fix 1+2 Anti-Length Order 2")
-    write_jsonl(out_dir / "judge_anti_length_o1.jsonl", al_o1)
-    write_jsonl(out_dir / "judge_anti_length_o2.jsonl", al_o2)
+    al_o1 = _run_judge_batch(
+        baseline_judge, pairs, rubric_text, swap=False, anti_length=True,
+        label="Fix 2 Anti-Length Order 1", cache_path=out_dir / "judge_anti_length_o1.jsonl", use_cache=use_cache,
+    )
+    al_o2 = _run_judge_batch(
+        baseline_judge, pairs, rubric_text, swap=True, anti_length=True,
+        label="Fix 1+2 Anti-Length Order 2", cache_path=out_dir / "judge_anti_length_o2.jsonl", use_cache=use_cache,
+    )
     al_o1_by_id = {r["pair_id"]: r for r in al_o1}
     al_o2_by_id = {r["pair_id"]: r for r in al_o2}
     both_and_al_by_id = {
@@ -246,10 +293,14 @@ def main() -> int:
     }
 
     # Fix 1 + 2 + 3: cross-family judge, anti-length prompt, both orders
-    fx_o1 = _run_judge_batch(fixed_judge, pairs, rubric_text, swap=False, anti_length=True, label="Fix 1+2+3 Cross-Family Order 1")
-    fx_o2 = _run_judge_batch(fixed_judge, pairs, rubric_text, swap=True, anti_length=True, label="Fix 1+2+3 Cross-Family Order 2")
-    write_jsonl(out_dir / "judge_fixed_o1.jsonl", fx_o1)
-    write_jsonl(out_dir / "judge_fixed_o2.jsonl", fx_o2)
+    fx_o1 = _run_judge_batch(
+        fixed_judge, pairs, rubric_text, swap=False, anti_length=True,
+        label="Fix 1+2+3 Cross-Family Order 1", cache_path=out_dir / "judge_fixed_o1.jsonl", use_cache=use_cache,
+    )
+    fx_o2 = _run_judge_batch(
+        fixed_judge, pairs, rubric_text, swap=True, anti_length=True,
+        label="Fix 1+2+3 Cross-Family Order 2", cache_path=out_dir / "judge_fixed_o2.jsonl", use_cache=use_cache,
+    )
     fx_o1_by_id = {r["pair_id"]: r for r in fx_o1}
     fx_o2_by_id = {r["pair_id"]: r for r in fx_o2}
     fixed_all_by_id = {
